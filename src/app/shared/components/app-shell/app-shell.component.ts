@@ -8,6 +8,7 @@ import {
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 import { AvatarComponent } from '../avatar/avatar.component';
+import { ThemeToggleComponent } from '../theme-toggle/theme-toggle.component';
 
 interface NavItem {
   path: string;
@@ -26,7 +27,7 @@ const NAV_ITEMS: NavItem[] = [
 
 @Component({
   selector: 'hmm-app-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, AvatarComponent],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, AvatarComponent, ThemeToggleComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './app-shell.component.scss',
   template: `
@@ -98,6 +99,7 @@ const NAV_ITEMS: NavItem[] = [
               <span class="user-card__email">{{ auth.user()?.email }}</span>
             </div>
           </a>
+          <hmm-theme-toggle [fullWidth]="true" />
           <button type="button" class="btn btn--ghost btn--sm btn--block" (click)="logout()">
             Cerrar sesión
           </button>
@@ -128,9 +130,12 @@ const NAV_ITEMS: NavItem[] = [
 
         <a routerLink="/dashboard" class="topbar__brand">HMM</a>
 
-        <a routerLink="/profile" aria-label="Ir a mi perfil">
-          <hmm-avatar [src]="auth.user()?.avatarUrl" [name]="auth.fullName()" [size]="32" />
-        </a>
+        <div style="display: flex; align-items: center; gap: 0.25rem">
+          <hmm-theme-toggle [compact]="true" />
+          <a routerLink="/profile" aria-label="Ir a mi perfil">
+            <hmm-avatar [src]="auth.user()?.avatarUrl" [name]="auth.fullName()" [size]="32" />
+          </a>
+        </div>
       </header>
 
       <!-- Drawer Mobile (<dialog> nativo) -->
@@ -181,6 +186,7 @@ const NAV_ITEMS: NavItem[] = [
                 <span class="user-card__email">{{ auth.user()?.email }}</span>
               </div>
             </div>
+            <hmm-theme-toggle [fullWidth]="true" />
             <button type="button" class="btn btn--danger-outline btn--sm btn--block" (click)="logout()">
               Cerrar sesión
             </button>
