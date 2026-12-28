@@ -1,0 +1,400 @@
+import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import {
+  AbstractControl,
+  FormBuilder,
+  ReactiveFormsModule,
+  ValidationErrors,
+  Validators,
+} from '@angular/forms';
+import { AuthService } from '../../core/services/auth.service';
+import { ToastService } from '../../core/services/toast.service';
+import { extractApiErrorMessage } from '../../core/utils/api-error';
+import { AvatarComponent } from '../../shared/components/avatar/avatar.component';
+import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
+
+const ALLOWED_MIME = new Set(['image/png', 'image/jpeg', 'image/webp']);
+const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
+const PASSWORD_RULE = /^(?=.*[A-Za-z])(?=.*\d).{8,128}$/;
+
+function matchNewPassword(group: AbstractControl): ValidationErrors | null {
+  const newPwd = group.get('newPassword')?.value as string | undefined;
+  const confirm = group.get('confirmPassword')?.value as string | undefined;
+  if (!confirm) return null;
+  return newPwd === confirm ? null : { passwordMismatch: true };
+}
+
+@Component({
+  selector: 'hmm-profile-page',
+  imports: [ReactiveFormsModule, PageHeaderComponent, AvatarComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  styleUrl: './profile.page.scss',
+  template: `
+    <hmm-page-header
+      title="Mi perfil"
+      subtitle="Administra tu foto de avatar, tus datos personales y la seguridad de tu cuenta."
+    />
+
+    <div class="profile-stack">
+      <!-- Avatar -->
+      <section class="card" aria-labelledby="profile-avatar-title">
+        <h2 id="profile-avatar-title" class="section-title">Foto de perfil</h2>
+        <div class="avatar-row">
+          <hmm-avatar
+            [src]="previewUrl() ?? auth.user()?.avatarUrl"
+            [name]="auth.fullName() || 'Usuario'"
+            [size]="88"
+          />
+          <div class="avatar-controls">
+            <div class="avatar-actions">
+              <label class="btn btn--secondary btn--sm file-btn">
+                Seleccionar imagen
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  class="sr-only"
+                  (change)="onFileSelected($event)"
+                />
+              </label>
+
+              @if (selectedFile()) {
+                <button
+                  type="button"
+                  class="btn btn--primary btn--sm"
+                  [disabled]="savingAvatar()"
+                  (click)="uploadAvatar()"
+                >
+                  @if (savingAvatar()) {
+                    <span class="spinner" aria-hidden="true"></span>
+                  }
+                  Guardar foto
+                </button>
+              }
+
+              @if (auth.user()?.avatarUrl) {
+                <button
+                  type="button"
+                  class="btn btn--danger-outline btn--sm"
+                  [disabled]="savingAvatar()"
+                  (click)="removeAvatar()"
+                >
+                  Eliminar foto
+                </button>
+              }
+            </div>
+            <p class="field__hint">PNG, JPEG o WebP. Tamaño máximo: 2 MB.</p>
+            @if (avatarError()) {
+              <p class="field__error" role="alert">{{ avatarError() }}</p>
+            }
+          </div>
+        </div>
+      </section>
+
+      <!-- Datos personales -->
+      <section class="card" aria-labelledby="profile-info-title">
+        <h2 id="profile-info-title" class="section-title">Datos personales</h2>
+
+        @if (profileError()) {
+          <div class="alert alert--error" role="alert" style="margin-bottom: var(--space-4)">
+            <span>{{ profileError() }}</span>
+          </div>
+        }
+
+        <form [formGroup]="profileForm" (ngSubmit)="saveProfile()" class="form-grid" novalidate>
+          <div class="form-grid form-grid--2">
+            <div class="field">
+              <label class="field__label" for="prof-first">Nombre</label>
+              <input
+                id="prof-first"
+                type="text"
+                class="input"
+                formControlName="firstName"
+                autocomplete="given-name"
+                [attr.aria-invalid]="profileForm.controls.firstName.invalid && profileForm.controls.firstName.touched ? 'true' : null"
+              />
+              @if (profileForm.controls.firstName.invalid && profileForm.controls.firstName.touched) {
+                <span class="field__error">El nombre es obligatorio (máx. 100).</span>
+              }
+            </div>
+
+            <div class="field">
+              <label class="field__label" for="prof-last">Apellidos</label>
+              <input
+                id="prof-last"
+                type="text"
+                class="input"
+                formControlName="lastName"
+                autocomplete="family-name"
+                [attr.aria-invalid]="profileForm.controls.lastName.invalid && profileForm.controls.lastName.touched ? 'true' : null"
+              />
+              @if (profileForm.controls.lastName.invalid && profileForm.controls.lastName.touched) {
+                <span class="field__error">Los apellidos son obligatorios (máx. 100).</span>
+              }
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="field__label" for="prof-email">Correo electrónico</label>
+            <input
+              id="prof-email"
+              type="email"
+              class="input"
+              [value]="auth.user()?.email || ''"
+              disabled
+            />
+          </div>
+
+          <div class="form-actions">
+            <button
+              type="submit"
+              class="btn btn--primary"
+              [disabled]="savingProfile() || profileForm.pristine"
+            >
+              @if (savingProfile()) {
+                <span class="spinner" aria-hidden="true"></span>
+                Guardando...
+              } @else {
+                Guardar cambios
+              }
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Cambiar contraseña -->
+      <section class="card" aria-labelledby="profile-pwd-title">
+        <h2 id="profile-pwd-title" class="section-title">Cambiar contraseña</h2>
+
+        @if (passwordError()) {
+          <div class="alert alert--error" role="alert" style="margin-bottom: var(--space-4)">
+            <span>{{ passwordError() }}</span>
+          </div>
+        }
+
+        <form [formGroup]="passwordForm" (ngSubmit)="savePassword()" class="form-grid" novalidate>
+          <div class="field">
+            <label class="field__label" for="pwd-current">Contraseña actual</label>
+            <input
+              id="pwd-current"
+              type="password"
+              class="input"
+              formControlName="currentPassword"
+              autocomplete="current-password"
+            />
+            @if (passwordForm.controls.currentPassword.invalid && passwordSubmitted()) {
+              <span class="field__error">Introduce tu contraseña actual.</span>
+            }
+          </div>
+
+          <div class="form-grid form-grid--2">
+            <div class="field">
+              <label class="field__label" for="pwd-new">Nueva contraseña</label>
+              <input
+                id="pwd-new"
+                type="password"
+                class="input"
+                formControlName="newPassword"
+                autocomplete="new-password"
+              />
+              <span class="field__hint">Mín. 8 caracteres, 1 letra y 1 número.</span>
+              @if (passwordForm.controls.newPassword.invalid && passwordSubmitted()) {
+                <span class="field__error">No cumple los requisitos de seguridad.</span>
+              }
+            </div>
+
+            <div class="field">
+              <label class="field__label" for="pwd-confirm">Confirmar nueva contraseña</label>
+              <input
+                id="pwd-confirm"
+                type="password"
+                class="input"
+                formControlName="confirmPassword"
+                autocomplete="new-password"
+              />
+              @if (passwordForm.errors?.['passwordMismatch'] && passwordSubmitted()) {
+                <span class="field__error">Las contraseñas no coinciden.</span>
+              }
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" class="btn btn--primary" [disabled]="savingPassword()">
+              @if (savingPassword()) {
+                <span class="spinner" aria-hidden="true"></span>
+                Actualizando...
+              } @else {
+                Actualizar contraseña
+              }
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Sesión -->
+      <section class="card logout-card">
+        <div>
+          <h2 class="section-title" style="margin-bottom: 2px">Sesión</h2>
+          <p class="field__hint">Cierra sesión de forma segura en este dispositivo.</p>
+        </div>
+        <button type="button" class="btn btn--danger-outline" (click)="auth.logout(true)">
+          Cerrar sesión
+        </button>
+      </section>
+    </div>
+  `,
+})
+export class ProfilePage implements OnInit {
+  protected readonly auth = inject(AuthService);
+  private readonly fb = inject(FormBuilder);
+  private readonly toast = inject(ToastService);
+
+  protected readonly selectedFile = signal<File | null>(null);
+  protected readonly previewUrl = signal<string | null>(null);
+  protected readonly avatarError = signal<string | null>(null);
+  protected readonly savingAvatar = signal(false);
+
+  protected readonly savingProfile = signal(false);
+  protected readonly profileError = signal<string | null>(null);
+
+  protected readonly savingPassword = signal(false);
+  protected readonly passwordSubmitted = signal(false);
+  protected readonly passwordError = signal<string | null>(null);
+
+  protected readonly profileForm = this.fb.nonNullable.group({
+    firstName: ['', [Validators.required, Validators.maxLength(100)]],
+    lastName: ['', [Validators.required, Validators.maxLength(100)]],
+  });
+
+  protected readonly passwordForm = this.fb.nonNullable.group(
+    {
+      currentPassword: ['', [Validators.required]],
+      newPassword: ['', [Validators.required, Validators.pattern(PASSWORD_RULE)]],
+      confirmPassword: ['', [Validators.required]],
+    },
+    { validators: [matchNewPassword] },
+  );
+
+  ngOnInit(): void {
+    const current = this.auth.user();
+    if (current) {
+      this.profileForm.reset({
+        firstName: current.firstName,
+        lastName: current.lastName,
+      });
+    }
+    this.auth.loadMe().subscribe({
+      next: (user) => {
+        this.profileForm.reset({
+          firstName: user.firstName,
+          lastName: user.lastName,
+        });
+      },
+      error: () => {
+        // Silencioso si ya hay datos locales
+      },
+    });
+  }
+
+  protected onFileSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    this.avatarError.set(null);
+    if (!file) return;
+
+    if (!ALLOWED_MIME.has(file.type)) {
+      this.avatarError.set('Formato no permitido. Usa PNG, JPEG o WebP.');
+      return;
+    }
+    if (file.size > MAX_AVATAR_BYTES) {
+      this.avatarError.set('El archivo supera el tamaño máximo de 2 MB.');
+      return;
+    }
+
+    this.selectedFile.set(file);
+    const reader = new FileReader();
+    reader.onload = () => this.previewUrl.set(typeof reader.result === 'string' ? reader.result : null);
+    reader.readAsDataURL(file);
+  }
+
+  protected uploadAvatar(): void {
+    const file = this.selectedFile();
+    if (!file) return;
+
+    this.savingAvatar.set(true);
+    this.avatarError.set(null);
+    this.auth.uploadAvatar(file).subscribe({
+      next: () => {
+        this.savingAvatar.set(false);
+        this.selectedFile.set(null);
+        this.previewUrl.set(null);
+        this.toast.success('Foto de perfil actualizada.');
+      },
+      error: (err: unknown) => {
+        this.savingAvatar.set(false);
+        this.avatarError.set(extractApiErrorMessage(err));
+      },
+    });
+  }
+
+  protected removeAvatar(): void {
+    this.savingAvatar.set(true);
+    this.avatarError.set(null);
+    this.auth.deleteAvatar().subscribe({
+      next: () => {
+        this.savingAvatar.set(false);
+        this.selectedFile.set(null);
+        this.previewUrl.set(null);
+        this.toast.success('Foto de perfil eliminada.');
+      },
+      error: (err: unknown) => {
+        this.savingAvatar.set(false);
+        this.avatarError.set(extractApiErrorMessage(err));
+      },
+    });
+  }
+
+  protected saveProfile(): void {
+    this.profileError.set(null);
+    if (this.profileForm.invalid) {
+      this.profileForm.markAllAsTouched();
+      return;
+    }
+
+    this.savingProfile.set(true);
+    const { firstName, lastName } = this.profileForm.getRawValue();
+    this.auth.updateProfile({ firstName: firstName.trim(), lastName: lastName.trim() }).subscribe({
+      next: (user) => {
+        this.savingProfile.set(false);
+        this.profileForm.reset({ firstName: user.firstName, lastName: user.lastName });
+        this.toast.success('Perfil actualizado correctamente.');
+      },
+      error: (err: unknown) => {
+        this.savingProfile.set(false);
+        this.profileError.set(extractApiErrorMessage(err));
+      },
+    });
+  }
+
+  protected savePassword(): void {
+    this.passwordSubmitted.set(true);
+    this.passwordError.set(null);
+    if (this.passwordForm.invalid) {
+      this.passwordForm.markAllAsTouched();
+      return;
+    }
+
+    this.savingPassword.set(true);
+    const { currentPassword, newPassword } = this.passwordForm.getRawValue();
+    this.auth.changePassword({ currentPassword, newPassword }).subscribe({
+      next: () => {
+        this.savingPassword.set(false);
+        this.passwordSubmitted.set(false);
+        this.passwordForm.reset();
+        this.toast.success('Contraseña actualizada correctamente.');
+      },
+      error: (err: unknown) => {
+        this.savingPassword.set(false);
+        this.passwordError.set(extractApiErrorMessage(err));
+      },
+    });
+  }
+}
