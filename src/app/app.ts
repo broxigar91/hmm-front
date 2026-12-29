@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
+import { ThemeService } from './core/services/theme.service';
 import { ToastContainerComponent } from './shared/components/toast-container/toast-container.component';
 
 @Component({
@@ -9,4 +10,8 @@ import { ToastContainerComponent } from './shared/components/toast-container/toa
   styleUrl: './app.scss',
   templateUrl: './app.html',
 })
-export class App {}
+export class App {
+  constructor() {
+    inject(ThemeService);
+  }
+}

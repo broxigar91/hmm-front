@@ -121,6 +121,101 @@
   --content-max-width: 1280px;
 }
 
+/* ── Tema oscuro ── */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  /* Superficies y fondo */
+  --color-bg: #0f1512;
+  --color-surface: #17201b;
+  --color-surface-subtle: #1e2a23;
+  --color-surface-sunken: #111814;
+  --color-overlay: rgba(0, 0, 0, 0.68);
+
+  /* Bordes */
+  --color-border: #2a3730;
+  --color-border-strong: #4a5d52;
+
+  /* Texto */
+  --color-text: #eef3f0;
+  --color-text-secondary: #b7c5bd;
+  --color-text-muted: #8f9f96;
+  --color-text-inverse: #0f1512;
+
+  /* Marca / Acento (Verde salvia adaptado a fondo oscuro) */
+  --color-primary: #4aa988;
+  --color-primary-hover: #5db999;
+  --color-primary-active: #3c9475;
+  --color-primary-soft: #1a352c;
+  --color-primary-text: #8ce0c1;
+
+  /* Semánticos */
+  --color-success: #34b882;
+  --color-success-soft: #143326;
+  --color-success-text: #7ee2b8;
+
+  --color-danger: #e05a52;
+  --color-danger-hover: #ea716a;
+  --color-danger-soft: #3a1d1b;
+  --color-danger-text: #ffb4ae;
+
+  --color-warning: #e09638;
+  --color-warning-soft: #382610;
+  --color-warning-text: #ffd089;
+
+  --color-info: #5aa3de;
+  --color-info-soft: #162b3d;
+  --color-info-text: #9fd0f8;
+
+  /* Gráficos nativos (EconomyDonutChart SVG) */
+  --chart-income: #34c288;
+  --chart-expense: #e56b63;
+  --chart-empty: #2a3730;
+  --chart-gap: #17201b;
+
+  /* Foco accesible */
+  --color-focus: #6cc9a8;
+
+  /* Sombras */
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.36), 0 1px 2px rgba(0, 0, 0, 0.24);
+  --shadow-md: 0 8px 20px rgba(0, 0, 0, 0.44), 0 2px 6px rgba(0, 0, 0, 0.28);
+  --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.56);
+}
+
+:root[data-theme='dark'] .btn--danger-outline {
+  border-color: #6f332e;
+}
+
+:root[data-theme='dark'] .badge--primary {
+  border-color: #2c5b4b;
+}
+
+:root[data-theme='dark'] .badge--success,
+:root[data-theme='dark'] .alert--success {
+  border-color: #245c44;
+}
+
+:root[data-theme='dark'] .badge--warning {
+  border-color: #69481d;
+}
+
+:root[data-theme='dark'] .badge--danger,
+:root[data-theme='dark'] .alert--error {
+  border-color: #6f332e;
+}
+
+:root[data-theme='dark'] .badge--info,
+:root[data-theme='dark'] .alert--info {
+  border-color: #294e6d;
+}
+
+:root[data-theme='dark'] .badge--purple {
+  background: #2b1f3b;
+  color: #d6b8f8;
+  border-color: #4f3a6b;
+}
+
 @media (prefers-reduced-motion: reduce) {
   :root {
     --duration-fast: 0ms;

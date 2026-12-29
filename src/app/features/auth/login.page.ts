@@ -3,18 +3,22 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
 import { extractApiErrorMessage } from '../../core/utils/api-error';
+import { ThemeToggleComponent } from '../../shared/components/theme-toggle/theme-toggle.component';
 
 @Component({
   selector: 'hmm-login-page',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, ThemeToggleComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './auth.scss',
   template: `
     <main class="auth-page">
       <div class="auth-card">
-        <div class="auth-brand">
-          <span class="auth-brand__mark" aria-hidden="true">H</span>
-          <span style="font-weight: 700; font-size: 1.25rem">HMM</span>
+        <div class="auth-brand" style="justify-content: space-between; width: 100%">
+          <div style="display: flex; align-items: center; gap: var(--space-3)">
+            <span class="auth-brand__mark" aria-hidden="true">H</span>
+            <span style="font-weight: 700; font-size: 1.25rem">HMM</span>
+          </div>
+          <hmm-theme-toggle [compact]="true" />
         </div>
 
         <h1 class="auth-title">Iniciar sesión</h1>
