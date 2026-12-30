@@ -7,6 +7,8 @@ import {
 } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
+import { PushNotificationService } from '../../../core/services/push-notification.service';
+import { RealtimeNotificationService } from '../../../core/services/realtime-notification.service';
 import { AvatarComponent } from '../avatar/avatar.component';
 import { ThemeToggleComponent } from '../theme-toggle/theme-toggle.component';
 
@@ -252,10 +254,19 @@ const NAV_ITEMS: NavItem[] = [
 })
 export class AppShellComponent {
   protected readonly auth = inject(AuthService);
+  private readonly realtime = inject(RealtimeNotificationService);
+  private readonly push = inject(PushNotificationService);
   protected readonly navItems = NAV_ITEMS;
   protected readonly desktopNavItems = NAV_ITEMS.filter((i) => i.icon !== 'profile');
 
   private readonly drawerRef = viewChild<ElementRef<HTMLDialogElement>>('drawerEl');
+
+  constructor() {
+    if (this.auth.isAuthenticated()) {
+      this.realtime.initialize();
+    }
+    void this.push;
+  }
 
   protected openDrawer(): void {
     this.drawerRef()?.nativeElement.showModal?.();

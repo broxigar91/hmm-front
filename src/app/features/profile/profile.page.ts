@@ -7,6 +7,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { AuthService } from '../../core/services/auth.service';
+import { PushNotificationService } from '../../core/services/push-notification.service';
 import { ToastService } from '../../core/services/toast.service';
 import { extractApiErrorMessage } from '../../core/utils/api-error';
 import { AvatarComponent } from '../../shared/components/avatar/avatar.component';
@@ -229,6 +230,95 @@ function matchNewPassword(group: AbstractControl): ValidationErrors | null {
         </form>
       </section>
 
+      <!-- Notificaciones -->
+      <section class="card" aria-labelledby="profile-notifications-title">
+        <div class="notif-header">
+          <h2 id="profile-notifications-title" class="section-title" style="margin-bottom: 0">
+            Notificaciones
+          </h2>
+          @switch (push.status()) {
+            @case ('subscribed') {
+              <span class="badge badge--success">Activas</span>
+            }
+            @case ('denied') {
+              <span class="badge badge--danger">Bloqueadas</span>
+            }
+            @case ('unsupported') {
+              <span class="badge badge--neutral">No soportadas en este modo</span>
+            }
+            @default {
+              <span class="badge badge--warning">Pendientes de activar</span>
+            }
+          }
+        </div>
+
+        <p class="field__hint notif-desc">
+          Recibe avisos en tiempo real y notificaciones push en este dispositivo cuando haya cambios
+          en tu hogar.
+        </p>
+
+        @if (push.isIosNonStandalone()) {
+          <div class="alert alert--info notif-alert" role="note">
+            <span>
+              En iPhone/iPad, añade esta app a la pantalla de inicio (Compartir → Añadir a pantalla
+              de inicio) para activar las notificaciones.
+            </span>
+          </div>
+        }
+
+        @if (push.status() === 'denied') {
+          <div class="alert alert--error notif-alert" role="note">
+            <span>
+              Has bloqueado las notificaciones en este navegador. Para volver a activarlas, abre
+              los ajustes del sitio en la barra de direcciones o en la configuración de tu
+              dispositivo y permite las notificaciones.
+            </span>
+          </div>
+        }
+
+        @if (push.error()) {
+          <div class="alert alert--error notif-alert" role="alert">
+            <span>{{ push.error() }}</span>
+          </div>
+        }
+
+        <div class="notif-actions">
+          @if (push.status() === 'subscribed') {
+            <button
+              type="button"
+              class="btn btn--danger-outline"
+              [disabled]="push.busy()"
+              (click)="togglePushNotifications()"
+            >
+              @if (push.busy()) {
+                <span class="spinner" aria-hidden="true"></span>
+              }
+              Desactivar notificaciones
+            </button>
+            <button
+              type="button"
+              class="btn btn--secondary"
+              [disabled]="push.busy()"
+              (click)="sendTestNotification()"
+            >
+              Enviar notificación de prueba
+            </button>
+          } @else {
+            <button
+              type="button"
+              class="btn btn--primary"
+              [disabled]="push.busy() || push.status() === 'unsupported' || push.status() === 'denied'"
+              (click)="togglePushNotifications()"
+            >
+              @if (push.busy()) {
+                <span class="spinner" aria-hidden="true"></span>
+              }
+              Activar notificaciones
+            </button>
+          }
+        </div>
+      </section>
+
       <!-- Sesión -->
       <section class="card logout-card">
         <div>
@@ -244,6 +334,7 @@ function matchNewPassword(group: AbstractControl): ValidationErrors | null {
 })
 export class ProfilePage implements OnInit {
   protected readonly auth = inject(AuthService);
+  protected readonly push = inject(PushNotificationService);
   private readonly fb = inject(FormBuilder);
   private readonly toast = inject(ToastService);
 
@@ -396,5 +487,17 @@ export class ProfilePage implements OnInit {
         this.passwordError.set(extractApiErrorMessage(err));
       },
     });
+  }
+
+  protected togglePushNotifications(): void {
+    if (this.push.status() === 'subscribed') {
+      void this.push.unsubscribe();
+    } else {
+      void this.push.subscribe();
+    }
+  }
+
+  protected sendTestNotification(): void {
+    void this.push.sendTestPush(true);
   }
 }
