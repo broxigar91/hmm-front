@@ -8,15 +8,24 @@
   flex-direction: column;
   gap: var(--space-4);
   height: 100%;
-  padding: var(--space-5);
+  padding: var(--space-4);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-xs);
+  min-width: 0;
+  overflow: hidden;
+}
+
+@container (min-width: 420px) {
+  .donut-card {
+    padding: var(--space-5);
+  }
 }
 
 .donut-card__header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
@@ -50,11 +59,24 @@
   gap: var(--space-4);
 }
 
-@container (min-width: 320px) {
+@container (min-width: 420px) {
   .donut-layout {
     flex-direction: row;
     align-items: center;
     gap: var(--space-5);
+  }
+
+  .donut-card--lg .donut-layout {
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+}
+
+@container (min-width: 480px) {
+  .donut-card--lg .donut-layout {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-6);
   }
 }
 
@@ -100,6 +122,7 @@
 .donut-legend {
   flex: 1;
   width: 100%;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -108,9 +131,11 @@
 
 .donut-legend__row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-2);
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
 }
 
 .donut-legend__row--balance {
@@ -123,13 +148,17 @@
   align-items: center;
   gap: var(--space-2);
   color: var(--color-text-secondary);
+  flex-shrink: 0;
 }
 
 .donut-legend__val {
   display: inline-flex;
   align-items: baseline;
+  justify-content: flex-end;
   gap: var(--space-2);
   font-weight: var(--weight-medium);
+  white-space: nowrap;
+  margin-left: auto;
 }
 
 .donut-legend__val--bold {
