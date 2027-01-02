@@ -32,6 +32,10 @@ export type TaskType = (typeof TASK_TYPES)[number];
 
 export type EconomyScope = 'Personal' | 'Home';
 
+export const MODULE_ROLES = ['Home', 'Economy', 'Kitchen'] as const;
+export type ModuleRole = (typeof MODULE_ROLES)[number];
+export type AppRole = ModuleRole | 'SuperAdmin';
+
 // RFC 7807 ProblemDetails
 export interface ProblemDetails {
   type?: string;
@@ -49,6 +53,17 @@ export interface UserDto {
   lastName: string;
   email: string;
   avatarUrl: string | null;
+  roles: AppRole[];
+  hasCompletedOnboarding: boolean;
+}
+
+export interface UserRolesResponse {
+  roles: AppRole[];
+  hasCompletedOnboarding: boolean;
+}
+
+export interface UpdateUserRolesRequest {
+  roles: ModuleRole[];
 }
 
 export interface AuthResponse {

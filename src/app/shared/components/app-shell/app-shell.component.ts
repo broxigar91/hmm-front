@@ -2,10 +2,12 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  computed,
   inject,
   viewChild,
 } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { ModuleRole } from '../../../core/models/hmm.models';
 import { AuthService } from '../../../core/services/auth.service';
 import { PushNotificationService } from '../../../core/services/push-notification.service';
 import { RealtimeNotificationService } from '../../../core/services/realtime-notification.service';
@@ -17,13 +19,26 @@ interface NavItem {
   label: string;
   shortLabel: string;
   icon: 'dashboard' | 'home' | 'economy' | 'kitchen' | 'profile';
+  moduleRole?: ModuleRole;
 }
 
 const NAV_ITEMS: NavItem[] = [
   { path: '/dashboard', label: 'Inicio', shortLabel: 'Inicio', icon: 'dashboard' },
-  { path: '/home', label: 'Hogar', shortLabel: 'Hogar', icon: 'home' },
-  { path: '/economy', label: 'Economía', shortLabel: 'Econ.', icon: 'economy' },
-  { path: '/kitchen', label: 'Cocina', shortLabel: 'Cocina', icon: 'kitchen' },
+  { path: '/home', label: 'Hogar', shortLabel: 'Hogar', icon: 'home', moduleRole: 'Home' },
+  {
+    path: '/economy',
+    label: 'Economía',
+    shortLabel: 'Econ.',
+    icon: 'economy',
+    moduleRole: 'Economy',
+  },
+  {
+    path: '/kitchen',
+    label: 'Cocina',
+    shortLabel: 'Cocina',
+    icon: 'kitchen',
+    moduleRole: 'Kitchen',
+  },
   { path: '/profile', label: 'Perfil', shortLabel: 'Perfil', icon: 'profile' },
 ];
 
@@ -47,7 +62,7 @@ const NAV_ITEMS: NavItem[] = [
         </a>
 
         <nav class="sidebar__nav">
-          @for (item of desktopNavItems; track item.path) {
+          @for (item of desktopNavItems(); track item.path) {
             <a
               [routerLink]="item.path"
               routerLinkActive="is-active"
@@ -99,6 +114,9 @@ const NAV_ITEMS: NavItem[] = [
             <div class="user-card__info">
               <span class="user-card__name">{{ auth.fullName() || 'Mi cuenta' }}</span>
               <span class="user-card__email">{{ auth.user()?.email }}</span>
+              @if (auth.isSuperAdmin()) {
+                <span class="badge badge--primary user-card__badge">SuperAdmin</span>
+              }
             </div>
           </a>
           <hmm-theme-toggle [fullWidth]="true" />
@@ -167,7 +185,7 @@ const NAV_ITEMS: NavItem[] = [
           </div>
 
           <nav class="drawer__nav">
-            @for (item of navItems; track item.path) {
+            @for (item of navItems(); track item.path) {
               <a
                 [routerLink]="item.path"
                 routerLinkActive="is-active"
@@ -186,6 +204,9 @@ const NAV_ITEMS: NavItem[] = [
               <div class="user-card__info">
                 <span class="user-card__name">{{ auth.fullName() }}</span>
                 <span class="user-card__email">{{ auth.user()?.email }}</span>
+                @if (auth.isSuperAdmin()) {
+                  <span class="badge badge--primary user-card__badge">SuperAdmin</span>
+                }
               </div>
             </div>
             <hmm-theme-toggle [fullWidth]="true" />
@@ -204,8 +225,12 @@ const NAV_ITEMS: NavItem[] = [
       </main>
 
       <!-- Bottom Nav Mobile (< 1024px) -->
-      <nav class="bottom-nav" aria-label="Navegación rápida">
-        @for (item of navItems; track item.path) {
+      <nav
+        class="bottom-nav"
+        aria-label="Navegación rápida"
+        [style.grid-template-columns]="'repeat(' + navItems().length + ', 1fr)'"
+      >
+        @for (item of navItems(); track item.path) {
           <a
             [routerLink]="item.path"
             routerLinkActive="is-active"
@@ -256,8 +281,12 @@ export class AppShellComponent {
   protected readonly auth = inject(AuthService);
   private readonly realtime = inject(RealtimeNotificationService);
   private readonly push = inject(PushNotificationService);
-  protected readonly navItems = NAV_ITEMS;
-  protected readonly desktopNavItems = NAV_ITEMS.filter((i) => i.icon !== 'profile');
+  protected readonly navItems = computed(() =>
+    NAV_ITEMS.filter((item) => !item.moduleRole || this.auth.hasModule(item.moduleRole)),
+  );
+  protected readonly desktopNavItems = computed(() =>
+    this.navItems().filter((i) => i.icon !== 'profile'),
+  );
 
   private readonly drawerRef = viewChild<ElementRef<HTMLDialogElement>>('drawerEl');
 

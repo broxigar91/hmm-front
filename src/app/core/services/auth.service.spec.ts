@@ -17,6 +17,8 @@ describe('AuthService', () => {
     lastName: 'Pérez',
     email: 'ana@example.com',
     avatarUrl: null,
+    roles: ['Home', 'Economy'],
+    hasCompletedOnboarding: true,
   };
 
   const mockAuthResponse: AuthResponse = {
@@ -116,5 +118,57 @@ describe('AuthService', () => {
     expect(service.isAuthenticated()).toBe(false);
     expect(localStorage.getItem('hmm_access_token')).toBeNull();
     expect(navigateSpy).not.toHaveBeenCalled();
+  });
+
+  it('evaluates hasModule and isSuperAdmin correctly', () => {
+    service.login({ email: 'ana@example.com', password: 'secret' }).subscribe();
+    httpMock.expectOne(`${environment.apiUrl}/auth/login`).flush(mockAuthResponse);
+
+    expect(service.hasModule('Home')).toBe(true);
+    expect(service.hasModule('Economy')).toBe(true);
+    expect(service.hasModule('Kitchen')).toBe(false);
+    expect(service.isSuperAdmin()).toBe(false);
+    expect(service.hasCompletedOnboarding()).toBe(true);
+
+    const adminResponse: AuthResponse = {
+      ...mockAuthResponse,
+      user: { ...mockUser, roles: ['SuperAdmin'], hasCompletedOnboarding: true },
+    };
+    service.login({ email: 'ana@example.com', password: 'secret' }).subscribe();
+    httpMock.expectOne(`${environment.apiUrl}/auth/login`).flush(adminResponse);
+
+    expect(service.isSuperAdmin()).toBe(true);
+    expect(service.hasModule('Home')).toBe(true);
+    expect(service.hasModule('Economy')).toBe(true);
+    expect(service.hasModule('Kitchen')).toBe(true);
+  });
+
+  it('updates module roles via PUT /api/profile/roles and persists user', () => {
+    service.login({ email: 'ana@example.com', password: 'secret' }).subscribe();
+    httpMock.expectOne(`${environment.apiUrl}/auth/login`).flush({
+      ...mockAuthResponse,
+      user: { ...mockUser, roles: [], hasCompletedOnboarding: false },
+    });
+
+    const updatedUser: UserDto = {
+      ...mockUser,
+      roles: ['Kitchen'],
+      hasCompletedOnboarding: true,
+    };
+
+    let result: UserDto | undefined;
+    service.updateRoles(['Kitchen']).subscribe((user) => {
+      result = user;
+    });
+
+    const req = httpMock.expectOne(`${environment.apiUrl}/profile/roles`);
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toEqual({ roles: ['Kitchen'] });
+    req.flush(updatedUser);
+
+    expect(result).toEqual(updatedUser);
+    expect(service.roles()).toEqual(['Kitchen']);
+    expect(service.hasCompletedOnboarding()).toBe(true);
+    expect(JSON.parse(localStorage.getItem('hmm_user') ?? 'null')).toEqual(updatedUser);
   });
 });

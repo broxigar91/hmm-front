@@ -1,16 +1,20 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { Observable, tap } from 'rxjs';
+import { Observable, map, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
+  AppRole,
   AuthResponse,
   AvatarResponse,
   ChangePasswordRequest,
   LoginRequest,
+  ModuleRole,
   RegisterRequest,
   UpdateProfileRequest,
+  UpdateUserRolesRequest,
   UserDto,
+  UserRolesResponse,
 } from '../models/hmm.models';
 
 const TOKEN_STORAGE_KEY = 'hmm_access_token';
@@ -33,6 +37,15 @@ export class AuthService {
     const u = this.userSignal();
     return u ? `${u.firstName} ${u.lastName}`.trim() : '';
   });
+  readonly roles = computed<AppRole[]>(() => this.userSignal()?.roles ?? []);
+  readonly isSuperAdmin = computed(() => this.roles().includes('SuperAdmin'));
+  readonly hasCompletedOnboarding = computed(
+    () => this.userSignal()?.hasCompletedOnboarding ?? false,
+  );
+
+  hasModule(role: ModuleRole): boolean {
+    return this.isSuperAdmin() || this.roles().includes(role);
+  }
 
   login(payload: LoginRequest): Observable<AuthResponse> {
     return this.http
@@ -48,6 +61,7 @@ export class AuthService {
 
   loadMe(): Observable<UserDto> {
     return this.http.get<UserDto>(`${this.baseUrl}/profile`).pipe(
+      map((user) => this.normalizeUser(user)),
       tap((user) => {
         this.userSignal.set(user);
         this.safeSetItem(USER_STORAGE_KEY, JSON.stringify(user));
@@ -57,9 +71,31 @@ export class AuthService {
 
   updateProfile(payload: UpdateProfileRequest): Observable<UserDto> {
     return this.http.put<UserDto>(`${this.baseUrl}/profile`, payload).pipe(
+      map((user) => this.normalizeUser(user)),
       tap((user) => {
         this.userSignal.set(user);
         this.safeSetItem(USER_STORAGE_KEY, JSON.stringify(user));
+      }),
+    );
+  }
+
+  updateRoles(roles: ModuleRole[]): Observable<UserDto> {
+    const payload: UpdateUserRolesRequest = { roles };
+    return this.http.put<UserRolesResponse>(`${this.baseUrl}/profile/roles`, payload).pipe(
+      map((res) => {
+        const current = this.userSignal();
+        const updated: UserDto = {
+          id: current?.id ?? 0,
+          firstName: current?.firstName ?? '',
+          lastName: current?.lastName ?? '',
+          email: current?.email ?? '',
+          avatarUrl: current?.avatarUrl ?? null,
+          roles: Array.isArray(res.roles) ? res.roles : [],
+          hasCompletedOnboarding: res.hasCompletedOnboarding ?? true,
+        };
+        this.userSignal.set(updated);
+        this.safeSetItem(USER_STORAGE_KEY, JSON.stringify(updated));
+        return updated;
       }),
     );
   }
@@ -102,11 +138,20 @@ export class AuthService {
   }
 
   private persistSession(res: AuthResponse): void {
+    const user = this.normalizeUser(res.user);
     this.tokenSignal.set(res.accessToken);
-    this.userSignal.set(res.user);
+    this.userSignal.set(user);
     this.safeSetItem(TOKEN_STORAGE_KEY, res.accessToken);
     this.safeSetItem(EXPIRES_STORAGE_KEY, res.expiresAt);
-    this.safeSetItem(USER_STORAGE_KEY, JSON.stringify(res.user));
+    this.safeSetItem(USER_STORAGE_KEY, JSON.stringify(user));
+  }
+
+  private normalizeUser(user: Partial<UserDto> & Omit<UserDto, 'roles' | 'hasCompletedOnboarding'>): UserDto {
+    return {
+      ...user,
+      roles: Array.isArray(user.roles) ? user.roles : [],
+      hasCompletedOnboarding: Boolean(user.hasCompletedOnboarding),
+    };
   }
 
   private patchUser(patch: Partial<UserDto>): void {
@@ -139,7 +184,9 @@ export class AuthService {
     const raw = this.safeGetItem(USER_STORAGE_KEY);
     if (!raw) return null;
     try {
-      return JSON.parse(raw) as UserDto;
+      const parsed = JSON.parse(raw) as Partial<UserDto> &
+        Omit<UserDto, 'roles' | 'hasCompletedOnboarding'>;
+      return this.normalizeUser(parsed);
     } catch {
       return null;
     }
