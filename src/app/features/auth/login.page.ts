@@ -131,9 +131,10 @@ export class LoginPage {
     this.submitting.set(true);
     const { email, password } = this.form.getRawValue();
     this.auth.login({ email: email.trim(), password }).subscribe({
-      next: () => {
+      next: (res) => {
         this.submitting.set(false);
-        void this.router.navigateByUrl('/dashboard');
+        const target = res.user.hasCompletedOnboarding ? '/dashboard' : '/onboarding';
+        void this.router.navigateByUrl(target);
       },
       error: (err: unknown) => {
         this.submitting.set(false);

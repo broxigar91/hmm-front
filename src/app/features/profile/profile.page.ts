@@ -6,6 +6,7 @@ import {
   ValidationErrors,
   Validators,
 } from '@angular/forms';
+import { ModuleRole } from '../../core/models/hmm.models';
 import { AuthService } from '../../core/services/auth.service';
 import { PushNotificationService } from '../../core/services/push-notification.service';
 import { ToastService } from '../../core/services/toast.service';
@@ -23,6 +24,24 @@ function matchNewPassword(group: AbstractControl): ValidationErrors | null {
   if (!confirm) return null;
   return newPwd === confirm ? null : { passwordMismatch: true };
 }
+
+const MODULE_OPTIONS: { role: ModuleRole; label: string; description: string }[] = [
+  {
+    role: 'Home',
+    label: 'Hogar',
+    description: 'Hogares, miembros, tareas con prioridades y lista de la compra.',
+  },
+  {
+    role: 'Economy',
+    label: 'Economía',
+    description: 'Control de entradas y salidas personales y del hogar.',
+  },
+  {
+    role: 'Kitchen',
+    label: 'Cocina',
+    description: 'Catálogo de productos y recetas con ingredientes.',
+  },
+];
 
 @Component({
   selector: 'hmm-profile-page',
@@ -319,6 +338,66 @@ function matchNewPassword(group: AbstractControl): ValidationErrors | null {
         </div>
       </section>
 
+      <!-- Módulos activos -->
+      <section class="card" aria-labelledby="profile-modules-title">
+        <div class="notif-header" style="display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-3)">
+          <h2 id="profile-modules-title" class="section-title" style="margin: 0">Módulos activos</h2>
+          @if (auth.isSuperAdmin()) {
+            <span class="badge badge--primary">SuperAdmin</span>
+          }
+        </div>
+        <p class="field__hint" style="margin-bottom: var(--space-3)">
+          Elige qué módulos quieres ver en el menú y en tu panel principal.
+          @if (auth.isSuperAdmin()) {
+            <span>Como SuperAdmin tienes acceso completo a todos los módulos.</span>
+          }
+        </p>
+
+        @if (modulesError()) {
+          <div class="alert alert--error" role="alert" style="margin-bottom: var(--space-3)">
+            <span>{{ modulesError() }}</span>
+          </div>
+        }
+
+        <div style="display: grid; gap: var(--space-2); margin-bottom: var(--space-4)">
+          @for (option of moduleOptions; track option.role) {
+            <label
+              [attr.for]="'profile-module-' + option.role"
+              style="display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); cursor: pointer"
+            >
+              <input
+                [id]="'profile-module-' + option.role"
+                type="checkbox"
+                style="margin-top: 3px; width: 18px; height: 18px; accent-color: var(--color-primary)"
+                [checked]="isModuleSelected(option.role)"
+                [disabled]="savingModules()"
+                (change)="toggleModule(option.role)"
+              />
+              <span style="display: flex; flex-direction: column; gap: 2px">
+                <strong style="font-size: var(--text-sm)">{{ option.label }}</strong>
+                <span class="field__hint">{{ option.description }}</span>
+              </span>
+            </label>
+          }
+        </div>
+
+        <div class="form-actions">
+          <button
+            type="button"
+            class="btn btn--primary"
+            [disabled]="savingModules()"
+            (click)="saveModules()"
+          >
+            @if (savingModules()) {
+              <span class="spinner" aria-hidden="true"></span>
+              Guardando...
+            } @else {
+              Guardar módulos
+            }
+          </button>
+        </div>
+      </section>
+
       <!-- Sesión -->
       <section class="card logout-card">
         <div>
@@ -350,6 +429,11 @@ export class ProfilePage implements OnInit {
   protected readonly passwordSubmitted = signal(false);
   protected readonly passwordError = signal<string | null>(null);
 
+  protected readonly moduleOptions = MODULE_OPTIONS;
+  protected readonly selectedModules = signal<Set<ModuleRole>>(new Set());
+  protected readonly savingModules = signal(false);
+  protected readonly modulesError = signal<string | null>(null);
+
   protected readonly profileForm = this.fb.nonNullable.group({
     firstName: ['', [Validators.required, Validators.maxLength(100)]],
     lastName: ['', [Validators.required, Validators.maxLength(100)]],
@@ -371,6 +455,7 @@ export class ProfilePage implements OnInit {
         firstName: current.firstName,
         lastName: current.lastName,
       });
+      this.syncSelectedModules(current.roles ?? []);
     }
     this.auth.loadMe().subscribe({
       next: (user) => {
@@ -378,6 +463,7 @@ export class ProfilePage implements OnInit {
           firstName: user.firstName,
           lastName: user.lastName,
         });
+        this.syncSelectedModules(user.roles ?? []);
       },
       error: () => {
         // Silencioso si ya hay datos locales
@@ -499,5 +585,43 @@ export class ProfilePage implements OnInit {
 
   protected sendTestNotification(): void {
     void this.push.sendTestPush(true);
+  }
+
+  protected isModuleSelected(role: ModuleRole): boolean {
+    return this.selectedModules().has(role);
+  }
+
+  protected toggleModule(role: ModuleRole): void {
+    this.selectedModules.update((current) => {
+      const next = new Set(current);
+      if (next.has(role)) next.delete(role);
+      else next.add(role);
+      return next;
+    });
+  }
+
+  protected saveModules(): void {
+    this.savingModules.set(true);
+    this.modulesError.set(null);
+    const roles = Array.from(this.selectedModules());
+    this.auth.updateRoles(roles).subscribe({
+      next: (user) => {
+        this.savingModules.set(false);
+        this.syncSelectedModules(user.roles ?? []);
+        this.toast.success('Módulos actualizados correctamente.');
+      },
+      error: (err: unknown) => {
+        this.savingModules.set(false);
+        this.modulesError.set(extractApiErrorMessage(err));
+      },
+    });
+  }
+
+  private syncSelectedModules(roles: readonly string[]): void {
+    this.selectedModules.set(
+      new Set(
+        roles.filter((r): r is ModuleRole => r === 'Home' || r === 'Economy' || r === 'Kitchen'),
+      ),
+    );
   }
 }

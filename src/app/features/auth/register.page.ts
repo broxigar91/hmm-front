@@ -218,7 +218,8 @@ export class RegisterPage {
         next: (res) => {
           this.submitting.set(false);
           this.toast.success(`¡Bienvenido/a, ${res.user.firstName}!`);
-          void this.router.navigateByUrl('/dashboard');
+          const target = res.user.hasCompletedOnboarding ? '/dashboard' : '/onboarding';
+          void this.router.navigateByUrl(target);
         },
         error: (err: unknown) => {
           this.submitting.set(false);
